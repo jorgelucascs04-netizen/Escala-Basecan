@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestão de Escala 5x2 — LARCO PETRÓLEO / BASECAN</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (Exportação Excel .xlsx real) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + AutoTable (Exportação PDF profissional) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f4f7fb; color: #0f2942; }
+    .bg-larco-blue { background-color: #003366; }
+    .bg-larco-blue-dark { background-color: #002244; }
+    .text-larco-blue { color: #003366; }
+    .border-larco-blue { border-color: #003366; }
+    .bg-larco-orange { background-color: #F37021; }
+    .hover\:bg-larco-orange:hover { background-color: #d95e14; }
+    .text-larco-orange { color: #F37021; }
+    .border-larco-orange { border-color: #F37021; }
+
+    .sticky-col-1 { position: sticky; left: 0; z-index: 20; background: inherit; }
+    .sticky-col-2 { position: sticky; left: 72px; z-index: 20; background: inherit; }
+    .sticky-col-3 { position: sticky; left: 302px; z-index: 20; background: inherit; border-right: 2px solid #cbd5e1; }
+    th.sticky-col-1, th.sticky-col-2, th.sticky-col-3 { z-index: 30; }
+    .cell-btn { transition: transform 0.08s ease, filter 0.1s ease; }
+    .cell-btn:hover { transform: scale(1.06); filter: brightness(0.95); }
+    .drag-over { outline: 2px dashed #F37021; background-color: #fff7ed !important; }
+    ::-webkit-scrollbar { height: 10px; width: 10px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #64748b; border-radius: 5px; }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- TOPBAR LARCO PETRÓLEO -->
+  <header class="bg-larco-blue text-white shadow-md sticky top-0 z-40 border-b-4 border-larco-orange">
+    <div class="max-w-[1680px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Logomarca clicável -> retorna para a página inicial da escala -->
+      <button type="button" onclick="goHomeSchedule()" title="Ir para a Escala Mensal (Página Inicial)" class="flex items-center gap-3 text-left group focus:outline-none">
+        <img src="Logo-Larco.png" alt="Larco Petróleo" class="h-10 w-auto rounded-lg object-contain group-hover:ring-2 group-hover:ring-orange-400 transition" />
+        <div>
+          <h1 class="font-bold text-base sm:text-lg leading-tight text-white">Escala Operacional BASECAN</h1>
+          <p class="text-[11px] text-sky-200">Ciclo 21 a 20 • Clique na logo para voltar à escala</p>
+        </div>
+      </button>
+
+      <!-- Navegação de Abas -->
+      <nav class="flex flex-wrap bg-larco-blue-dark p-1 rounded-lg text-xs sm:text-sm font-medium gap-1">
+        <button onclick="switchTab('escala')" id="tab-escala" class="tab-btn px-3 py-1.5 rounded-md bg-larco-orange text-white font-semibold">
+          📅 Escala Mensal
+        </button>
+        <button onclick="switchTab('funcionarios')" id="tab-funcionarios" class="tab-btn px-3 py-1.5 rounded-md text-sky-100 hover:text-white">
+          👥 Colaboradores (<span id="count-emp">0</span>)
+        </button>
+        <button onclick="switchTab('turnos')" id="tab-turnos" class="tab-btn px-3 py-1.5 rounded-md text-sky-100 hover:text-white">
+          🕒 Turnos & Horários
+        </button>
+        <button onclick="switchTab('setores')" id="tab-setores" class="tab-btn px-3 py-1.5 rounded-md text-sky-100 hover:text-white">
+          🏢 Setores & Ordem
+        </button>
+        <button onclick="switchTab('ausencias')" id="tab-ausencias" class="tab-btn px-3 py-1.5 rounded-md text-sky-100 hover:text-white">
+          🏖️ Férias & Feriados
+        </button>
+        <button onclick="switchTab('relatorio')" id="tab-relatorio" class="tab-btn px-3 py-1.5 rounded-md text-sky-100 hover:text-white">
+          📊 Resumo de Folgas
+        </button>
+      </nav>
+
+      <!-- Backup / Reset -->
+      <div class="flex items-center gap-2 text-xs">
+        <button onclick="exportBackupJSON()" title="Baixar cópia de segurança dos dados" class="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 border border-white/25 rounded text-white">
+          💾 Backup
+        </button>
+        <label title="Restaurar backup JSON" class="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 border border-white/25 rounded text-white cursor-pointer">
+          📂 Restaurar
+          <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+        </label>
+        <button onclick="resetToSpreadsheetDefaults()" title="Voltar aos dados originais da planilha" class="px-2.5 py-1.5 bg-larco-orange hover:bg-orange-600 rounded text-white font-semibold">
+          ↺ Resetar Base
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1680px] mx-auto px-4 py-4 space-y-4">
+
+    <!-- BARRA SUPERIOR DE CONTAGEM DE COLABORADORES -->
+    <div id="top-headcount-bar" class="bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+        <span class="font-bold text-larco-blue flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-larco-orange inline-block"></span>
+          Total de Colaboradores:
+        </span>
+        <span id="sum-total-emp" class="px-2.5 py-0.5 rounded-full bg-larco-blue text-white font-extrabold">0</span>
+        <span class="text-slate-400">|</span>
+        <span class="text-slate-600">Exibidos na escala: <strong id="sum-shown-emp" class="text-larco-blue">0</strong></span>
+      </div>
+      <div id="sum-by-shift" class="flex flex-wrap items-center gap-2 text-xs"></div>
+    </div>
+
+    <!-- ==================== ABA 1: ESCALA MENSAL ==================== -->
+    <section id="view-escala" class="space-y-3">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+            <button onclick="changePeriod(-1)" class="px-2.5 py-1 hover:bg-white rounded font-bold text-larco-blue" title="Período anterior">◀</button>
+            <div class="px-3 py-1 text-center min-w-[230px]">
+              <div id="period-title" class="font-bold text-larco-blue text-sm">21/12/2026 a 20/01/2027</div>
+              <div id="period-subtitle" class="text-[11px] text-slate-500">31 dias no ciclo</div>
+            </div>
+            <button onclick="changePeriod(1)" class="px-2.5 py-1 hover:bg-white rounded font-bold text-larco-blue" title="Próximo período">▶</button>
+          </div>
+
+          <select id="filter-turma" onchange="renderSchedule()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
+
+          <input type="text" id="filter-search" oninput="renderSchedule()" placeholder="Buscar nome ou matrícula..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm w-56" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportFullScheduleExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+            📗 Exportar Escala (Excel)
+          </button>
+          <button onclick="exportFullSchedulePDF()" class="px-3 py-2 bg-larco-blue hover:bg-larco-blue-dark text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+            📕 Exportar Escala (PDF)
+          </button>
+        </div>
+      </div>
+
+      <!-- Alertas de Regras (Conflito de Líderes) -->
+      <div id="alerts-box" class="hidden bg-orange-50 border-l-4 border-larco-orange p-3.5 rounded-r-xl text-sm text-slate-900 shadow-sm"></div>
+
+      <!-- Legenda dinâmica (inclui horários dos turnos configurados) -->
+      <div class="bg-white px-4 py-2.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div id="schedule-legend-items" class="flex flex-wrap items-center gap-2.5"></div>
+        <div class="text-slate-500 italic">
+          💡 Clique em qualquer célula para editar pontualmente.
+        </div>
+      </div>
+
+      <!-- Tabela da Escala -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto max-h-[66vh]">
+          <table class="w-full border-collapse text-xs" id="schedule-table">
+            <thead id="schedule-thead" class="bg-larco-blue text-white sticky top-0 z-30"></thead>
+            <tbody id="schedule-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: CADASTRO DE FUNCIONÁRIOS ==================== -->
+    <section id="view-funcionarios" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-base text-larco-blue">Cadastro de Colaboradores</h2>
+          <p class="text-xs text-slate-500">Cadastre ou edite matrícula, nome completo, habilitação para veículo da empresa, função, setor, turma e data-base da 1ª folga.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <input type="text" id="emp-search" oninput="renderEmployees()" placeholder="Filtrar colaborador..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+          <button onclick="openEmployeeModal()" class="px-4 py-2 bg-larco-orange hover:bg-orange-600 text-white rounded-lg text-sm font-semibold shadow-sm">
+            + Novo Funcionário
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-larco-blue text-white text-xs uppercase">
+            <tr>
+              <th class="py-3 px-4">Matrícula</th>
+              <th class="py-3 px-4">Nome Completo</th>
+              <th class="py-3 px-4">Função / Cargo</th>
+              <th class="py-3 px-4">Setor</th>
+              <th class="py-3 px-4">Turma</th>
+              <th class="py-3 px-4 text-center">Dirige Veículo?</th>
+              <th class="py-3 px-4">Data-Base 1ª Folga</th>
+              <th class="py-3 px-4 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="employees-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: TURNOS & HORÁRIOS ==================== -->
+    <section id="view-turnos" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="font-bold text-base text-larco-blue">Cadastro e Edição de Horários dos Turnos</h2>
+          <p class="text-xs text-slate-500">Selecione uma predefinição (Opção 1 ou Opção 2) ou edite manualmente os horários de entrada, saída e sábado de cada turno (inclusive intermediários). Os horários cadastrados aqui saem automaticamente na legenda do PDF.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="applyPresetShiftOption('OP1')" id="btn-preset-op1" class="px-3.5 py-2 rounded-lg text-xs font-bold border transition">
+            📋 Aplicar Opção 1 (T1, TI1, T2, TI2, T3)
+          </button>
+          <button type="button" onclick="applyPresetShiftOption('OP2')" id="btn-preset-op2" class="px-3.5 py-2 rounded-lg text-xs font-bold border transition">
+            📋 Aplicar Opção 2 (T1, T2, TADM, T3)
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-larco-blue text-white text-xs uppercase">
+            <tr>
+              <th class="py-3 px-4">Código</th>
+              <th class="py-3 px-4">Nome do Turno</th>
+              <th class="py-3 px-4">Entrada (Seg–Sex)</th>
+              <th class="py-3 px-4">Intervalo</th>
+              <th class="py-3 px-4">Saída (Seg–Sex)</th>
+              <th class="py-3 px-4">Horário Sábado</th>
+              <th class="py-3 px-4">Carga Semanal</th>
+              <th class="py-3 px-4 text-center">Ativo na Escala?</th>
+            </tr>
+          </thead>
+          <tbody id="shifts-config-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 4: SETORES E ORDEM DE HIERARQUIA ==================== -->
+    <section id="view-setores" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="font-bold text-base text-larco-blue">Cadastro de Setores e Ordem de Hierarquia</h2>
+          <p class="text-xs text-slate-500">Arraste as linhas (☰) ou use os botões <strong>▲ / ▼</strong> para corrigir a ordem dos setores. Dentro do turno operacional, a hierarquia segue: Sup. Operações → Líder → Operadores → Sup. Adm. → Ana. Adm. Ope. → Assist. Adm. Op. → Aux. ADM II → Aux. ADM. O setor <strong>ADM</strong> fica separado no final da folha junto com Manutenção e ASG.</p>
+        </div>
+        <button onclick="openSectorModal()" class="px-4 py-2 bg-larco-orange hover:bg-orange-600 text-white rounded-lg text-sm font-semibold shadow-sm">
+          + Novo Setor
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-larco-blue text-white text-xs uppercase">
+            <tr>
+              <th class="py-3 px-3 w-24 text-center">Mover</th>
+              <th class="py-3 px-4">Setor / Nível</th>
+              <th class="py-3 px-4">Posição na Hierarquia</th>
+              <th class="py-3 px-4 text-center">Ordem</th>
+              <th class="py-3 px-4">Observação</th>
+              <th class="py-3 px-4 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="sectors-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 5: FÉRIAS, FOLGAS EXTRAS E FERIADOS ==================== -->
+    <section id="view-ausencias" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="lg:col-span-2 bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+          <div>
+            <h2 class="font-bold text-base text-larco-blue">Férias, Folgas Pontuais e Afastamentos</h2>
+            <p class="text-xs text-slate-500">Lançamentos por período (início e fim) para colaboradores.</p>
+          </div>
+          <button onclick="openAbsenceModal()" class="px-3.5 py-2 bg-larco-orange hover:bg-orange-600 text-white rounded-lg text-xs font-semibold">
+            + Lançar Período
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-larco-blue text-white text-xs uppercase">
+              <tr>
+                <th class="py-2.5 px-3">Colaborador</th>
+                <th class="py-2.5 px-3">Tipo</th>
+                <th class="py-2.5 px-3">Início</th>
+                <th class="py-2.5 px-3">Fim</th>
+                <th class="py-2.5 px-3">Obs.</th>
+                <th class="py-2.5 px-3 text-right">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="absences-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="border-b pb-3">
+          <h2 class="font-bold text-base text-larco-blue">Feriados Coletivos</h2>
+          <p class="text-xs text-slate-500">Se a folga rotativa cair em feriado, ela passa automaticamente para o próximo dia (editável manualmente).</p>
+        </div>
+
+        <form onsubmit="addHoliday(event)" class="flex flex-col gap-2 bg-slate-50 p-3 rounded-lg border">
+          <div class="grid grid-cols-2 gap-2">
+            <input type="date" id="hol-date" required class="px-2.5 py-1.5 border rounded text-xs" />
+            <input type="text" id="hol-desc" placeholder="Ex: Natal, Carnaval..." required class="px-2.5 py-1.5 border rounded text-xs" />
+          </div>
+          <button type="submit" class="w-full py-1.5 bg-larco-blue hover:bg-larco-blue-dark text-white rounded text-xs font-semibold">
+            + Adicionar Feriado
+          </button>
+        </form>
+
+        <div class="overflow-y-auto max-h-96">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-larco-blue text-white uppercase">
+              <tr>
+                <th class="py-2 px-2">Data</th>
+                <th class="py-2 px-2">Descrição</th>
+                <th class="py-2 px-2 text-right">Remover</th>
+              </tr>
+            </thead>
+            <tbody id="holidays-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 6: RESUMO DE FOLGAS NO MÊS ==================== -->
+    <section id="view-relatorio" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="font-bold text-base text-larco-blue">Relatório de Folgas por Colaborador — Ciclo <span id="rep-period-label"></span></h2>
+          <p class="text-xs text-slate-500">Lista consolidada com matrícula, nome completo, setor, turma e dias de folga (incluindo Day Off pontual) no ciclo (21 a 20).</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportSummaryExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+            📗 Exportar Resumo (Excel)
+          </button>
+          <button onclick="exportSummaryPDF()" class="px-3.5 py-2 bg-larco-blue hover:bg-larco-blue-dark text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+            📕 Exportar Resumo (PDF)
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-larco-blue text-white text-xs uppercase">
+            <tr>
+              <th class="py-3 px-4">Matrícula</th>
+              <th class="py-3 px-4">Nome Completo</th>
+              <th class="py-3 px-4">Cargo / Setor</th>
+              <th class="py-3 px-4">Turma</th>
+              <th class="py-3 px-4 text-center">Qtd. Folgas (F + DO)</th>
+              <th class="py-3 px-4 text-center">Domingos</th>
+              <th class="py-3 px-4">Datas das Folgas no Ciclo</th>
+            </tr>
+          </thead>
+          <tbody id="summary-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: CADASTRAR / EDITAR FUNCIONÁRIO ==================== -->
+  <div id="emp-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="emp-modal-title" class="font-bold text-lg text-larco-blue">Cadastrar Colaborador</h3>
+        <button onclick="closeEmployeeModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="saveEmployee(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="emp-edit-id" />
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Matrícula *</label>
+            <input type="text" id="emp-matricula" required class="w-full px-3 py-2 border rounded-lg" placeholder="Ex: 3045" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nome Completo *</label>
+            <input type="text" id="emp-nome" required class="w-full px-3 py-2 border rounded-lg uppercase" placeholder="NOME COMPLETO" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Função / Cargo *</label>
+            <select id="emp-cargo" class="w-full px-2.5 py-2 border rounded-lg bg-white text-xs">
+              <option value="SUP. OPERAÇÕES">SUP. OPERAÇÕES</option>
+              <option value="LÍDER">LÍDER</option>
+              <option value="OPERADOR">OPERADOR</option>
+              <option value="SUP. ADM.">SUP. ADM.</option>
+              <option value="ANA. ADM. OPE.">ANA. ADM. OPE.</option>
+              <option value="ASSIST. ADM. OP.">ASSIST. ADM. OP.</option>
+              <option value="AUX. ADM II">AUX. ADM II</option>
+              <option value="AUX. ADM">AUX. ADM</option>
+              <option value="ASG">ASG</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Setor *</label>
+            <select id="emp-setor" class="w-full px-2.5 py-2 border rounded-lg bg-white text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Turma *</label>
+            <select id="emp-turma" class="w-full px-2.5 py-2 border rounded-lg bg-white text-xs"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Dirige Veículo da Empresa? *</label>
+            <select id="emp-dirige" class="w-full px-3 py-2 border rounded-lg bg-white">
+              <option value="NAO">NÃO</option>
+              <option value="SIM">SIM</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data-Base 1ª Folga (Âncora) *</label>
+            <input type="date" id="emp-anchor" required class="w-full px-3 py-2 border rounded-lg" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="closeEmployeeModal()" class="px-4 py-2 border rounded-lg text-slate-600 hover:bg-slate-50">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-larco-orange hover:bg-orange-600 text-white rounded-lg font-semibold">Salvar Colaborador</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CADASTRAR / EDITAR SETOR ==================== -->
+  <div id="sec-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="sec-modal-title" class="font-bold text-lg text-larco-blue">Cadastrar Setor</h3>
+        <button onclick="closeSectorModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="saveSector(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="sec-edit-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Setor *</label>
+          <input type="text" id="sec-nome" required class="w-full px-3 py-2 border rounded-lg uppercase" placeholder="Ex: MANUTENÇÃO, ADM..." />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Onde aparece na Hierarquia? *</label>
+          <select id="sec-slot" class="w-full px-3 py-2 border rounded-lg bg-white text-xs">
+            <option value="AFTER_SUP_OP">Após Sup. Operações (antes do Líder)</option>
+            <option value="AFTER_LEADERS">Após Líder de Operações (antes dos Operadores)</option>
+            <option value="AFTER_OPERATORS">Após Operadores (antes de Sup. Adm. / Ana. Adm. Ope.)</option>
+            <option value="AFTER_ADM_OP">Após Analista/Sup. Adm. Op. (antes de Assist./Aux.)</option>
+            <option value="BOTTOM">Final da Folha (ADM / Manutenção / ASG)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Observação</label>
+          <input type="text" id="sec-note" class="w-full px-3 py-2 border rounded-lg" placeholder="Opcional" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="closeSectorModal()" class="px-4 py-2 border rounded-lg text-slate-600">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-larco-orange hover:bg-orange-600 text-white rounded-lg font-semibold">Salvar Setor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EDIÇÃO PONTUAL DE CÉLULA ==================== -->
+  <div id="cell-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <div>
+          <h3 class="font-bold text-base text-larco-blue" id="cell-modal-emp">Colaborador</h3>
+          <p class="text-xs text-slate-500" id="cell-modal-date">Data</p>
+        </div>
+        <button onclick="closeCellModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+
+      <div id="cell-options-box" class="space-y-2 text-sm">
+        <p class="text-xs text-slate-600">Selecione o status pontual para este dia:</p>
+        <div id="cell-shift-buttons" class="grid grid-cols-2 gap-2 pt-1"></div>
+        <div class="pt-2 border-t mt-2">
+          <button type="button" onclick="applyCellOverride(null)" class="w-full p-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium text-xs">
+            ↺ Restaurar Regra Automática da Escala
+          </button>
+        </div>
+      </div>
+
+      <!-- Confirmação específica ao alterar dia de folga (F, roxo) -->
+      <div id="off-confirm-box" class="hidden space-y-3 bg-purple-50 border border-purple-200 p-3.5 rounded-xl">
+        <div class="flex items-center gap-2 text-xs font-bold text-purple-900">
+          <span class="px-2 py-0.5 rounded bg-purple-600 text-white">F</span>
+          <span>Alteração de Dia de Folga</span>
+        </div>
+        <p class="text-sm font-medium text-slate-800 leading-snug">
+          Os outros dias de folgas serão recalculados seguindo a regra automaticamente, deseja seguir?
+        </p>
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <button type="button" onclick="confirmOffChange(true)" class="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs">
+            Recalcular
+          </button>
+          <button type="button" onclick="cancelOffChange()" class="flex-1 py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-xs">
+            Cancelar
+          </button>
+          <button type="button" onclick="confirmOffChange(false)" class="flex-1 py-2 px-3 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs">
+            Confirmar SEM recalcular
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LANÇAR FÉRIAS / AFASTAMENTO ==================== -->
+  <div id="abs-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-base text-larco-blue">Lançar Férias, Folga ou Afastamento</h3>
+        <button onclick="closeAbsenceModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+      </div>
+      <form onsubmit="saveAbsence(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Colaborador *</label>
+          <select id="abs-emp" required class="w-full px-3 py-2 border rounded-lg bg-white"></select>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo *</label>
+            <select id="abs-type" class="w-full px-2.5 py-2 border rounded-lg bg-white">
+              <option value="FE">FÉRIAS</option>
+              <option value="F">FOLGA</option>
+              <option value="DO">DAY OFF</option>
+              <option value="AT">AFAST./ATEST.</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data Início *</label>
+            <input type="date" id="abs-start" required class="w-full px-2.5 py-2 border rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Data Fim *</label>
+            <input type="date" id="abs-end" required class="w-full px-2.5 py-2 border rounded-lg" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Observação (opcional)</label>
+          <input type="text" id="abs-note" placeholder="Ex: Férias regulamentares" class="w-full px-3 py-2 border rounded-lg" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="closeAbsenceModal()" class="px-4 py-2 border rounded-lg text-slate-600">Cancelar</button>
+          <button type="submit" class="px-4 py-2 bg-larco-orange hover:bg-orange-600 text-white rounded-lg font-semibold">Salvar Lançamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+// ============================================================================
+// 1. PREDEFINIÇÕES DE TURNOS (OPÇÃO 1 E OPÇÃO 2 DO PDF) E TURNOS EDITÁVEIS
+// ============================================================================
+const SHIFT_PRESETS = {
+  OP1: [
+    { code: 'T1',   name: 'TURMA 01',              start: '00:00', breakTime: '03:00–04:00', end: '09:24', sat: '00:00–09:24', weekly: '50:24:00', active: true },
+    { code: 'TI1',  name: 'TURMA INTERMEDIÁRIA 1', start: '04:00', breakTime: '09:00–10:00', end: '13:24', sat: '04:00–13:24', weekly: '50:24:00', active: true },
+    { code: 'T2',   name: 'TURMA 02',              start: '07:00', breakTime: '11:00–12:00', end: '16:24', sat: '07:00–16:24', weekly: '50:24:00', active: true },
+    { code: 'TI2',  name: 'TURMA INTERMEDIÁRIA 2', start: '12:00', breakTime: '15:00–16:00', end: '21:24', sat: '11:20–20:44', weekly: '50:24:00', active: true },
+    { code: 'T3',   name: 'TURMA 03',              start: '15:00', breakTime: '18:00–19:00', end: '00:24', sat: '11:20–20:44', weekly: '50:24:00', active: true },
+    { code: 'TADM', name: 'TURMA ADM',             start: '07:00', breakTime: '11:00–12:00', end: '16:24', sat: '07:00–16:24', weekly: '50:24:00', active: false }
+  ],
+  OP2: [
+    { code: 'T1',   name: 'TURMA 01',              start: '00:00', breakTime: '03:00–04:00', end: '09:24', sat: '00:00–09:24', weekly: '50:24:00', active: true },
+    { code: 'TI1',  name: 'TURMA INTERMEDIÁRIA 1', start: '04:00', breakTime: '09:00–10:00', end: '13:24', sat: '04:00–13:24', weekly: '50:24:00', active: false },
+    { code: 'T2',   name: 'TURMA 02',              start: '07:20', breakTime: '11:00–12:00', end: '16:44', sat: '07:20–16:44', weekly: '50:24:00', active: true },
+    { code: 'TI2',  name: 'TURMA INTERMEDIÁRIA 2', start: '12:00', breakTime: '15:00–16:00', end: '21:24', sat: '11:20–20:44', weekly: '50:24:00', active: false },
+    { code: 'T3',   name: 'TURMA 03',              start: '15:00', breakTime: '18:00–19:00', end: '00:24', sat: '11:20–20:44', weekly: '50:24:00', active: true },
+    { code: 'TADM', name: 'TURMA ADM',             start: '07:00', breakTime: '11:00–12:00', end: '16:24', sat: '07:00–16:24', weekly: '50:24:00', active: true }
+  ]
+};
+
+// ============================================================================
+// 2. BASE DE SETORES (ADM OPERACIONAL SEPARADO DE ADM) E COLABORADORES
+// ============================================================================
+const INITIAL_SECTORS = [
+  { id: 'sec-op',     nome: 'OPERAÇÃO',        slot: 'AFTER_OPERATORS', order: 10, note: 'Operadores e lideranças operacionais do turno' },
+  { id: 'sec-adm-op', nome: 'ADM OPERACIONAL', slot: 'AFTER_OPERATORS', order: 20, note: 'Sup. Adm., Ana. Adm. Ope., Assist. Adm. Op., Aux. ADM II e Aux. ADM do turno' },
+  { id: 'sec-adm',    nome: 'ADM',             slot: 'BOTTOM',          order: 30, note: 'Setor administrativo geral (separado do ADM Operacional, no final da folha)' },
+  { id: 'sec-man',    nome: 'MANUTENÇÃO',      slot: 'BOTTOM',          order: 40, note: 'Exibido sempre ao final da folha' },
+  { id: 'sec-asg',    nome: 'ASG',             slot: 'BOTTOM',          order: 50, note: 'Serviços gerais sempre ao final da folha' }
+];
+
+const INITIAL_EMPLOYEES = [
+  // LÍDERES
+  { id: 'emp-871',  matricula: '871',  nome: 'JACSON ENRIQUE CASAES DA SILVA',       cargo: 'LÍDER',          setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T1', anchorOff: '2026-12-14' },
+  { id: 'emp-769',  matricula: '769',  nome: 'ELISSON DA CONCEIÇÃO CIRCUNCISAO',     cargo: 'LÍDER',          setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-16' },
+  { id: 'emp-1207', matricula: '1207', nome: 'ADSON WILLIAN CONCEIÇÃO DE JESUS',     cargo: 'LÍDER',          setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T3', anchorOff: '2026-12-15' },
+
+  // TURMA 1
+  { id: 'emp-1097', matricula: '1097', nome: 'ALEXSANDRO DE JESUS SILVA',            cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-14' },
+  { id: 'emp-3051', matricula: '3051', nome: 'JANDEILSON DE SANTANA',                cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-17' },
+  { id: 'emp-1495', matricula: '1495', nome: 'REDINE PACHECO',                       cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-16' },
+  { id: 'emp-3137', matricula: '3137', nome: 'ANTONIO CARLOS ROCHA JUNIOR',          cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-19' },
+  { id: 'emp-1783', matricula: '1783', nome: 'MEDISON DOS SANTOS FERREIRA',          cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-15' },
+  { id: 'emp-761',  matricula: '761',  nome: 'PATRICIA DOS SANTOS GOMES',            cargo: 'ASSIST. ADM. OP.', setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-14' },
+  { id: 'emp-3060', matricula: '3060', nome: 'EVERTON DA SILVA SANTOS',              cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-19' },
+  { id: 'emp-3140', matricula: '3140', nome: 'VITOR PEREIRA',                        cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-15' },
+  { id: 'emp-1838', matricula: '1838', nome: 'JORGE LUCAS DA COSTA DOS SANTOS PINTO',cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-17' },
+  { id: 'emp-1782', matricula: '1782', nome: 'YSSAMO WINGSTANT',                     cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-18' },
+  { id: 'emp-2045', matricula: '2045', nome: 'THIAGO RAMOS',                         cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T1', anchorOff: '2026-12-19' },
+
+  // TURMA 2
+  { id: 'emp-1046', matricula: '1046', nome: 'JOSE ROMUALDO DE OLIVEIRA SILVA',      cargo: 'SUP. OPERAÇÕES', setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T2', anchorOff: '2026-12-19' },
+  { id: 'emp-972',  matricula: '972',  nome: 'GEIZIANE DE CARVALHO SOARES',          cargo: 'ANA. ADM. OPE.', setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-15' },
+  { id: 'emp-3136', matricula: '3136', nome: 'FLÁVIO COPQUE DE OLIVEIRA SOUZA',      cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-18' },
+  { id: 'emp-3190', matricula: '3190', nome: 'ALESSANDRO SACRAMENTO',                cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-16' },
+  { id: 'emp-1779', matricula: '1779', nome: 'EDSON GOMES FERRÃO',                   cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-14' },
+  { id: 'emp-1800', matricula: '1800', nome: 'JORGE LUIZ NETO',                      cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T2', anchorOff: '2026-12-14' },
+  { id: 'emp-2020', matricula: '2020', nome: 'MATHEUS COUTO DA PAIXÃO',              cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-16' },
+  { id: 'emp-1634', matricula: '1634', nome: 'NADSON XAVIER DA CRUZ SANTOS',         cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-15' },
+  { id: 'emp-1684', matricula: '1684', nome: 'REINALDO SANTOS',                      cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T2', anchorOff: '2026-12-15' },
+  { id: 'emp-1697', matricula: '1697', nome: 'UDSON PEREIRA',                        cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T2', anchorOff: '2026-12-17' },
+  { id: 'emp-1407', matricula: '1407', nome: 'LOUGAN ALMEIDA',                       cargo: 'ASSIST. ADM. OP.', setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-16' },
+  { id: 'emp-3249', matricula: '3249', nome: 'ANDRE LUIS DE JESUS SILVA',            cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-14' },
+  { id: 'emp-1618', matricula: '1618', nome: 'EMANUELLE MONTEIRO',                   cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-16' },
+  { id: 'emp-3142', matricula: '3142', nome: 'LUIS FILIPE',                          cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-18' },
+  { id: 'emp-2047', matricula: '2047', nome: 'ALISSON SANTANA',                      cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-18' },
+  { id: 'emp-1839', matricula: '1839', nome: 'GEOVANIA DE CERQUEIRA SANTOS',         cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-15' },
+  { id: 'emp-108',  matricula: '108',  nome: 'RUI ANTONIO DA SILVA',                 cargo: 'ASSIST. ADM. OP.', setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T2', anchorOff: '2026-12-19' },
+
+  // TURMA 3
+  { id: 'emp-2093', matricula: '2093', nome: 'ADILSON DE MELO',                      cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T3', anchorOff: '2026-12-14' },
+  { id: 'emp-1141', matricula: '1141', nome: 'ALMIR DE SANTANA SOUZA',               cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-18' },
+  { id: 'emp-1487', matricula: '1487', nome: 'DANIEL SANTANA SANTOS',                cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T3', anchorOff: '2026-12-19' },
+  { id: 'emp-3172', matricula: '3172', nome: 'MAURICIO DE MATOS BARBOSA',            cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T3', anchorOff: '2026-12-17' },
+  { id: 'emp-2012', matricula: '2012', nome: 'RODRIGO SANTANA COSTA',                cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'SIM', turma: 'T3', anchorOff: '2026-12-15' },
+  { id: 'emp-1896', matricula: '1896', nome: 'HIAGO OLIVEIRA TEIXEIRA',              cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-16' },
+  { id: 'emp-3045', matricula: '3045', nome: 'ADENILTON ANDRADE',                    cargo: 'OPERADOR',       setor: 'OPERAÇÃO',        dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-16' },
+  { id: 'emp-3141', matricula: '3141', nome: 'LEIVISON DAMASCENO',                   cargo: 'AUX. ADM',       setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-19' },
+  { id: 'emp-1540', matricula: '1540', nome: 'UAGDA VERENA',                         cargo: 'AUX. ADM II',    setor: 'ADM OPERACIONAL', dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-16' },
+
+  // ASG (Final da folha)
+  { id: 'emp-1826', matricula: '1826', nome: 'ROSANGELA LUZ',                        cargo: 'ASG',            setor: 'ASG',             dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-19' },
+  { id: 'emp-2081', matricula: '2081', nome: 'EDSON SANTOS SILVA',                   cargo: 'ASG',            setor: 'ASG',             dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-19' },
+  { id: 'emp-3251', matricula: '3251', nome: 'FLÁVIO HENRIQUE BIRAL',                cargo: 'ASG',            setor: 'ASG',             dirige: 'NAO', turma: 'T3', anchorOff: '2026-12-14' }
+];
+
+const INITIAL_ABSENCES = [
+  { id: 'abs-1', matricula: '871',  type: 'FE', start: '2026-12-10', end: '2027-01-09', note: 'Férias' },
+  { id: 'abs-2', matricula: '1826', type: 'FE', start: '2026-12-09', end: '2027-01-07', note: 'Férias' },
+  { id: 'abs-3', matricula: '1618', type: 'FE', start: '2026-12-09', end: '2027-01-08', note: 'Férias' },
+  { id: 'abs-4', matricula: '1800', type: 'FE', start: '2026-12-09', end: '2027-01-08', note: 'Férias' }
+];
+
+const INITIAL_HOLIDAYS = [
+  { date: '2026-12-25', desc: 'Natal' },
+  { date: '2027-01-01', desc: 'Confraternização Universal' }
+];
+
+// ============================================================================
+// 3. ESTADO GLOBAL & LOCALSTORAGE
+// ============================================================================
+const STORAGE_KEY = 'basecan_larco_escala_5x2_v4';
+
+let state = {
+  employees: [],
+  sectors: [],
+  shifts: [],
+  absences: [],
+  holidays: [],
+  overrides: {},
+  shiftOption: 'OP1',
+  periodYear: 2026,
+  periodMonth: 11
+};
+
+let activeCellContext = null;
+let draggedSectorId = null;
+
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      state = { ...state, ...parsed };
+      if (!Array.isArray(state.sectors) || state.sectors.length === 0) {
+        state.sectors = JSON.parse(JSON.stringify(INITIAL_SECTORS));
+      }
+      if (!Array.isArray(state.shifts) || state.shifts.length === 0) {
+        state.shifts = JSON.parse(JSON.stringify(SHIFT_PRESETS.OP1));
+      }
+      return;
+    } catch (e) { console.error(e); }
+  }
+  state.employees = JSON.parse(JSON.stringify(INITIAL_EMPLOYEES));
+  state.sectors = JSON.parse(JSON.stringify(INITIAL_SECTORS));
+  state.shifts = JSON.parse(JSON.stringify(SHIFT_PRESETS.OP1));
+  state.absences = JSON.parse(JSON.stringify(INITIAL_ABSENCES));
+  state.holidays = JSON.parse(JSON.stringify(INITIAL_HOLIDAYS));
+  state.overrides = {};
+  state.shiftOption = 'OP1';
+  saveState();
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  document.getElementById('count-emp').textContent = state.employees.length;
+  document.getElementById('sum-total-emp').textContent = state.employees.length;
+}
+
+function resetToSpreadsheetDefaults() {
+  if (!confirm('Deseja restaurar a base original da planilha? Isso apagará edições locais.')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state.overrides = {};
+  state.shiftOption = 'OP1';
+  state.periodYear = 2026;
+  state.periodMonth = 11;
+  loadState();
+  renderAll();
+}
+
+// ============================================================================
+// 4. MOTOR DE DATAS E REGRAS DA ESCALA 5x2 (21 A 20)
+// ============================================================================
+function parseISO(str) {
+  const [y, m, d] = str.split('-').map(Number);
+  return new Date(y, m - 1, d, 12, 0, 0);
+}
+
+function toISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatBR(date) {
+  const d = String(date.getDate()).padStart(2, '0');
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const y = date.getFullYear();
+  return `${d}/${m}/${y}`;
+}
+
+function addDays(date, days) {
+  const res = new Date(date.getTime());
+  res.setDate(res.getDate() + days);
+  return res;
+}
+
+const WEEKDAYS_PT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+
+function getCycleDates(year, month) {
+  const start = new Date(year, month, 21, 12, 0, 0);
+  const end = new Date(year, month + 1, 20, 12, 0, 0);
+  const days = [];
+  let cur = start;
+  while (cur <= end) {
+    days.push(new Date(cur.getTime()));
+    cur = addDays(cur, 1);
+  }
+  return days;
+}
+
+function computeRotatingOffSet(anchorStr, rangeStart, rangeEnd, holidaySet) {
+  const offSet = new Set();
+  if (!anchorStr) return offSet;
+
+  let cur = parseISO(anchorStr);
+  while (cur > addDays(rangeStart, -16)) {
+    cur = addDays(cur, -8);
+  }
+
+  const limit = addDays(rangeEnd, 16);
+  let safety = 0;
+  while (cur <= limit && safety < 2000) {
+    safety++;
+    let actual = new Date(cur.getTime());
+
+    if (actual.getDay() === 0) {
+      actual = addDays(actual, 1);
+    }
+    while (holidaySet.has(toISO(actual)) || actual.getDay() === 0) {
+      actual = addDays(actual, 1);
+    }
+
+    offSet.add(toISO(actual));
+    cur = addDays(cur, 8);
+  }
+  return offSet;
+}
+
+function getEmployeeDayStatus(emp, date, holidayMap, offCache) {
+  const iso = toISO(date);
+  const dow = date.getDay();
+  const overrideKey = `${emp.matricula}|${iso}`;
+
+  if (state.overrides[overrideKey]) {
+    return { code: state.overrides[overrideKey], source: 'manual' };
+  }
+
+  const abs = state.absences.find(a => a.matricula === emp.matricula && iso >= a.start && iso <= a.end);
+  if (abs) {
+    return { code: abs.type, source: 'absence', note: abs.note };
+  }
+
+  if (dow === 0) {
+    return { code: 'D', source: 'sunday' };
+  }
+
+  if (holidayMap.has(iso)) {
+    return { code: 'FR', source: 'holiday', note: holidayMap.get(iso) };
+  }
+
+  const empOffSet = offCache[emp.matricula];
+  if (empOffSet && empOffSet.has(iso)) {
+    return { code: 'F', source: 'pattern' };
+  }
+
+  return { code: emp.turma || 'T1', source: 'work' };
+}
+
+// ============================================================================
+// 5. ORDENAÇÃO POR TURNO, HIERARQUIA ADM CORRIGIDA E SEPARAÇÃO ADM vs ADM OP.
+// ============================================================================
+function normalizeCargo(cargo) {
+  return (cargo || '').trim().toUpperCase();
+}
+
+function isBottomSectionEmployee(emp) {
+  const cargo = normalizeCargo(emp.cargo);
+  const setor = (emp.setor || '').trim().toUpperCase();
+  // ADM (setor administrativo geral), MANUTENÇÃO e ASG ficam no final da folha.
+  // ADM OPERACIONAL pertence ao turno operacional!
+  if (cargo === 'ASG' || setor === 'ASG' || setor === 'ADM' || setor === 'ADMINISTRATIVO' || setor === 'MANUTENÇÃO' || setor === 'MANUTENCAO') {
+    return true;
+  }
+  const sec = state.sectors.find(s => s.nome.toUpperCase() === setor);
+  return sec && sec.slot === 'BOTTOM';
+}
+
+function getSectorInfo(emp) {
+  const setorName = (emp.setor || 'OPERAÇÃO').trim().toUpperCase();
+  const sec = state.sectors.find(s => s.nome.toUpperCase() === setorName);
+  return sec || { nome: setorName, slot: 'AFTER_OPERATORS', order: 50 };
+}
+
+/**
+ * Hierarquia corrigida dentro de cada turno:
+ * 1. Sup. Operações (10)
+ * 2. Líder de Operações (20)
+ * 3. Operadores (30, ordem alfabética)
+ * 4. Sup. Adm. (40)
+ * 5. Ana. Adm. Ope. / Ana. Oper. (50)
+ * 6. Assist. Adm. Op. / Assist. Ope. (60)
+ * 7. Aux. ADM II (70)
+ * 8. Aux. ADM / Aux. Adm. Op. (80)
+ * Setor ADM (geral), Manutenção e ASG ficam separados no final da folha.
+ */
+function getHierarchyRank(emp) {
+  const cargo = normalizeCargo(emp.cargo);
+  const sec = getSectorInfo(emp);
+
+  if (isBottomSectionEmployee(emp)) {
+    return 900 + sec.order;
+  }
+
+  if (cargo.includes('SUP. OPERA') || cargo === 'SUPERVISOR DE OPERAÇÕES') return 10;
+  if (sec.slot === 'AFTER_SUP_OP') return 15 + sec.order * 0.01;
+
+  if (cargo === 'LÍDER' || cargo === 'LIDER' || cargo.includes('LÍDER DE OPERA')) return 20;
+  if (sec.slot === 'AFTER_LEADERS') return 25 + sec.order * 0.01;
+
+  if (cargo === 'OPERADOR' || cargo.includes('OPERADOR')) return 30;
+
+  if (cargo.includes('SUP. ADM') || cargo.includes('SUPERVISOR ADM')) return 40;
+  if (cargo.includes('ANA. ADM') || cargo === 'ANA. OPER.' || cargo.includes('ANALISTA')) return 50;
+  if (sec.slot === 'AFTER_ADM_OP') return 55 + sec.order * 0.01;
+
+  if (cargo.includes('ASSIST')) return 60;
+  if (cargo.includes('AUX. ADM II') || cargo.includes('AUX. ADM. OP. II')) return 70;
+  if (cargo.includes('AUX. ADM') || cargo.includes('AUXILIAR')) return 80;
+
+  return 85 + sec.order * 0.01;
+}
+
+function compareEmployeesByHierarchy(a, b) {
+  const aBottom = isBottomSectionEmployee(a);
+  const bBottom = isBottomSectionEmployee(b);
+  if (aBottom !== bBottom) return aBottom ? 1 : -1;
+
+  if (aBottom && bBottom) {
+    const secA = getSectorInfo(a);
+    const secB = getSectorInfo(b);
+    if (secA.order !== secB.order) return secA.order - secB.order;
+    const tA = (a.turma || '').localeCompare(b.turma || '');
+    if (tA !== 0) return tA;
+    return a.nome.localeCompare(b.nome, 'pt-BR');
+  }
+
+  const turmaOrder = { 'T1': 1, 'TI1': 2, 'T2': 3, 'TI2': 4, 'T3': 5, 'TADM': 6 };
+  const tA = turmaOrder[a.turma] || 9;
+  const tB = turmaOrder[b.turma] || 9;
+  if (tA !== tB) return tA - tB;
+
+  const rA = getHierarchyRank(a);
+  const rB = getHierarchyRank(b);
+  if (rA !== rB) return rA - rB;
+
+  return a.nome.localeCompare(b.nome, 'pt-BR');
+}
+
+// ============================================================================
+// 6. CORES POR TURMA (TELA E PDF) E STATUS
+// ============================================================================
+function getShiftTheme(turma) {
+  if (turma === 'T1') {
+    return {
+      rowBg: 'bg-sky-50/50',
+      badgeBg: 'bg-sky-200 text-sky-950',
+      workCell: 'bg-sky-200 text-sky-950 border-sky-400 font-semibold',
+      pdfWork: [186, 230, 253],
+      pdfWorkText: [12, 74, 110]
+    };
+  }
+  if (turma === 'TI1') {
+    return {
+      rowBg: 'bg-cyan-50/50',
+      badgeBg: 'bg-cyan-200 text-cyan-950',
+      workCell: 'bg-cyan-200 text-cyan-950 border-cyan-400 font-semibold',
+      pdfWork: [165, 243, 252],
+      pdfWorkText: [22, 78, 99]
+    };
+  }
+  if (turma === 'T2' || turma === 'TADM') {
+    return {
+      rowBg: 'bg-indigo-50/50',
+      badgeBg: 'bg-indigo-200 text-indigo-950',
+      workCell: 'bg-indigo-200 text-indigo-950 border-indigo-400 font-semibold',
+      pdfWork: [199, 210, 254],
+      pdfWorkText: [49, 46, 129]
+    };
+  }
+  if (turma === 'TI2') {
+    return {
+      rowBg: 'bg-violet-50/50',
+      badgeBg: 'bg-violet-200 text-violet-950',
+      workCell: 'bg-violet-200 text-violet-950 border-violet-400 font-semibold',
+      pdfWork: [221, 214, 254],
+      pdfWorkText: [76, 29, 149]
+    };
+  }
+  return {
+    rowBg: 'bg-amber-50/50',
+    badgeBg: 'bg-amber-200 text-amber-950',
+    workCell: 'bg-amber-200 text-amber-950 border-amber-400 font-semibold',
+    pdfWork: [253, 230, 138],
+    pdfWorkText: [120, 53, 15]
+  };
+}
+
+function getBadgeStyle(code, empTurma) {
+  if (['T1', 'TI1', 'T2', 'TI2', 'T3', 'TADM'].includes(code)) {
+    return getShiftTheme(code).workCell;
+  }
+  switch (code) {
+    case 'F':  return 'bg-purple-600 text-white border-purple-700 font-bold shadow-xs';
+    case 'DO': return 'bg-orange-500 text-white border-orange-600 font-bold shadow-xs';
+    case 'D':  return 'bg-slate-200/80 text-slate-500 border-slate-300 font-medium';
+    case 'FE': return 'bg-emerald-500 text-white border-emerald-600 font-bold';
+    case 'AT': return 'bg-teal-700 text-white border-teal-800 font-bold';
+    case 'FR': return 'bg-rose-500 text-white border-rose-600 font-bold';
+    default:   return getShiftTheme(empTurma).workCell;
+  }
+}
+
+// ============================================================================
+// 7. ABA DE TURNOS & HORÁRIOS (EDITÁVEL + OPÇÕES 1 E 2)
+// ============================================================================
+function getActiveShifts() {
+  const active = state.shifts.filter(s => s.active);
+  return active.length > 0 ? active : state.shifts;
+}
+
+function applyPresetShiftOption(optionKey) {
+  state.shiftOption = optionKey;
+  state.shifts = JSON.parse(JSON.stringify(SHIFT_PRESETS[optionKey] || SHIFT_PRESETS.OP1));
+  saveState();
+  renderAll();
+}
+
+function updateShiftField(code, field, value) {
+  const sh = state.shifts.find(s => s.code === code);
+  if (!sh) return;
+  sh[field] = value;
+  saveState();
+  renderScheduleLegend();
+  populateShiftSelects();
+  renderSchedule();
+}
+
+function renderShiftsConfig() {
+  const btn1 = document.getElementById('btn-preset-op1');
+  const btn2 = document.getElementById('btn-preset-op2');
+  if (state.shiftOption === 'OP1') {
+    btn1.className = 'px-3.5 py-2 rounded-lg text-xs font-bold border bg-larco-blue text-white border-larco-blue';
+    btn2.className = 'px-3.5 py-2 rounded-lg text-xs font-bold border bg-white text-larco-blue border-slate-300 hover:bg-slate-50';
+  } else {
+    btn2.className = 'px-3.5 py-2 rounded-lg text-xs font-bold border bg-larco-blue text-white border-larco-blue';
+    btn1.className = 'px-3.5 py-2 rounded-lg text-xs font-bold border bg-white text-larco-blue border-slate-300 hover:bg-slate-50';
+  }
+
+  let html = '';
+  state.shifts.forEach(s => {
+    const theme = getShiftTheme(s.code);
+    html += `<tr class="hover:bg-slate-50 ${!s.active ? 'opacity-55' : ''}">
+      <td class="py-2.5 px-4">
+        <span class="px-2.5 py-1 rounded text-xs font-extrabold ${theme.badgeBg}">${s.code}</span>
+      </td>
+      <td class="py-2.5 px-4">
+        <input type="text" value="${s.name}" onchange="updateShiftField('${s.code}', 'name', this.value)" class="px-2.5 py-1 border rounded text-xs font-semibold w-48" />
+      </td>
+      <td class="py-2.5 px-4">
+        <input type="time" value="${s.start}" onchange="updateShiftField('${s.code}', 'start', this.value)" class="px-2 py-1 border rounded text-xs font-mono" />
+      </td>
+      <td class="py-2.5 px-4">
+        <input type="text" value="${s.breakTime}" onchange="updateShiftField('${s.code}', 'breakTime', this.value)" class="px-2 py-1 border rounded text-xs font-mono w-28" placeholder="11:00–12:00" />
+      </td>
+      <td class="py-2.5 px-4">
+        <input type="time" value="${s.end}" onchange="updateShiftField('${s.code}', 'end', this.value)" class="px-2 py-1 border rounded text-xs font-mono" />
+      </td>
+      <td class="py-2.5 px-4">
+        <input type="text" value="${s.sat}" onchange="updateShiftField('${s.code}', 'sat', this.value)" class="px-2 py-1 border rounded text-xs font-mono w-28" placeholder="07:00–16:24" />
+      </td>
+      <td class="py-2.5 px-4">
+        <input type="text" value="${s.weekly}" onchange="updateShiftField('${s.code}', 'weekly', this.value)" class="px-2 py-1 border rounded text-xs font-mono w-24" />
+      </td>
+      <td class="py-2.5 px-4 text-center">
+        <input type="checkbox" ${s.active ? 'checked' : ''} onchange="updateShiftField('${s.code}', 'active', this.checked)" class="w-4 h-4 accent-orange-500 cursor-pointer" />
+      </td>
+    </tr>`;
+  });
+  document.getElementById('shifts-config-tbody').innerHTML = html;
+}
+
+function populateShiftSelects() {
+  const activeShifts = getActiveShifts();
+  const filterSel = document.getElementById('filter-turma');
+  const currentFilter = filterSel ? filterSel.value : 'ALL';
+  if (filterSel) {
+    filterSel.innerHTML = `<option value="ALL">Todas as Turmas</option>` +
+      activeShifts.map(s => `<option value="${s.code}">${s.code} — ${s.name} (${s.start} às ${s.end})</option>`).join('');
+    filterSel.value = Array.from(filterSel.options).some(o => o.value === currentFilter) ? currentFilter : 'ALL';
+  }
+
+  const empTurmaSel = document.getElementById('emp-turma');
+  if (empTurmaSel) {
+    const curVal = empTurmaSel.value;
+    empTurmaSel.innerHTML = state.shifts
+      .map(s => `<option value="${s.code}">${s.code} (${s.start} às ${s.end})</option>`)
+      .join('');
+    if (curVal) empTurmaSel.value = curVal;
+  }
+}
+
+function renderScheduleLegend() {
+  const activeShifts = getActiveShifts();
+  const shiftItems = activeShifts.map(s => {
+    const theme = getShiftTheme(s.code);
+    return `<span class="inline-flex items-center gap-1" title="${s.name}: Seg-Sex ${s.start} às ${s.end} | Sáb ${s.sat}">
+      <span class="px-1.5 h-5 rounded border text-[11px] flex items-center justify-center ${theme.workCell}">${s.code}</span>
+      <span class="text-slate-700">${s.start}–${s.end}</span>
+    </span>`;
+  }).join('');
+
+  document.getElementById('schedule-legend-items').innerHTML = `
+    <span class="font-semibold text-larco-blue">Legenda:</span>
+    ${shiftItems}
+    <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-purple-600 text-white font-bold flex items-center justify-center">F</span> Folga</span>
+    <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-orange-500 text-white font-bold flex items-center justify-center">DO</span> Day Off</span>
+    <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-slate-200 text-slate-600 font-bold flex items-center justify-center">D</span> Domingo</span>
+    <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-emerald-500 text-white font-bold flex items-center justify-center">FE</span> Férias</span>
+    <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-teal-700 text-white font-bold flex items-center justify-center">AT</span> Afast.</span>
+    <span class="inline-flex items-center gap-1"><span class="w-5 h-5 rounded bg-rose-500 text-white font-bold flex items-center justify-center">FR</span> Feriado</span>
+  `;
+}
+
+// ============================================================================
+// 8. CONSTRUÇÃO, SOMA NO TOPO E RENDERIZAÇÃO DA ESCALA
+// ============================================================================
+function changePeriod(delta) {
+  state.periodMonth += delta;
+  if (state.periodMonth > 11) {
+    state.periodMonth = 0;
+    state.periodYear++;
+  } else if (state.periodMonth < 0) {
+    state.periodMonth = 11;
+    state.periodYear--;
+  }
+  saveState();
+  renderSchedule();
+  renderSummaryReport();
+}
+
+function updateTopHeadcountSummary(filteredRows) {
+  document.getElementById('sum-total-emp').textContent = state.employees.length;
+  document.getElementById('sum-shown-emp').textContent = filteredRows.length;
+
+  const counts = {};
+  state.employees.forEach(e => {
+    const t = e.turma || 'T1';
+    counts[t] = (counts[t] || 0) + 1;
+  });
+
+  const badges = Object.entries(counts)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([turma, qtd]) => `<span class="px-2 py-0.5 rounded-md font-semibold ${getShiftTheme(turma).badgeBg}">${turma}: ${qtd}</span>`)
+    .join('');
+
+  document.getElementById('sum-by-shift').innerHTML = badges;
+}
+
+function buildScheduleMatrix() {
+  const days = getCycleDates(state.periodYear, state.periodMonth);
+  const holidayMap = new Map(state.holidays.map(h => [h.date, h.desc]));
+  const holidaySet = new Set(holidayMap.keys());
+  const validShiftCodes = new Set(state.shifts.map(s => s.code));
+
+  const offCache = {};
+  state.employees.forEach(emp => {
+    offCache[emp.matricula] = computeRotatingOffSet(emp.anchorOff, days[0], days[days.length - 1], holidaySet);
+  });
+
+  const sortedEmployees = [...state.employees].sort(compareEmployeesByHierarchy);
+
+  const rows = sortedEmployees.map(emp => {
+    let workedDays = 0;
+    let offDays = 0;
+    let dayOffCount = 0;
+    let sundayDays = 0;
+    const offDatesList = [];
+
+    const cells = days.map(d => {
+      const st = getEmployeeDayStatus(emp, d, holidayMap, offCache);
+      if (validShiftCodes.has(st.code)) workedDays++;
+      if (st.code === 'F') {
+        offDays++;
+        offDatesList.push(`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} (${WEEKDAYS_PT[d.getDay()]})`);
+      }
+      if (st.code === 'DO') {
+        dayOffCount++;
+        offDatesList.push(`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} (${WEEKDAYS_PT[d.getDay()]} - DO)`);
+      }
+      if (st.code === 'D') sundayDays++;
+      return { date: d, iso: toISO(d), ...st };
+    });
+
+    return { emp, cells, workedDays, offDays, dayOffCount, sundayDays, offDatesList };
+  });
+
+  return { days, rows, holidayMap };
+}
+
+function renderSchedule() {
+  const { days, rows, holidayMap } = buildScheduleMatrix();
+  const filterTurma = document.getElementById('filter-turma').value || 'ALL';
+  const search = document.getElementById('filter-search').value.trim().toLowerCase();
+
+  document.getElementById('period-title').textContent = `${formatBR(days[0])} a ${formatBR(days[days.length - 1])}`;
+  document.getElementById('period-subtitle').textContent = `${days.length} dias no ciclo (21 a 20)`;
+
+  const leaderConflicts = [];
+  days.forEach((d, idx) => {
+    if (d.getDay() === 0) return;
+    const leadersOff = rows.filter(r => normalizeCargo(r.emp.cargo).includes('LÍDER') && ['F', 'DO'].includes(r.cells[idx].code));
+    if (leadersOff.length > 1) {
+      leaderConflicts.push(`${formatBR(d)}: ${leadersOff.map(l => l.emp.nome.split(' ')[0] + ' (' + l.emp.turma + ')').join(' e ')}`);
+    }
+  });
+
+  const alertsBox = document.getElementById('alerts-box');
+  if (leaderConflicts.length > 0) {
+    alertsBox.classList.remove('hidden');
+    alertsBox.innerHTML = `<strong>⚠️ Conflito de Folga entre Líderes:</strong> ${leaderConflicts.join(' | ')}. Clique na célula para ajustar.`;
+  } else {
+    alertsBox.classList.add('hidden');
+  }
+
+  let theadHTML = `<tr>
+    <th class="py-2.5 px-2 text-left sticky-col-1 bg-larco-blue w-[72px] min-w-[72px]">Matr.</th>
+    <th class="py-2.5 px-2 text-left sticky-col-2 bg-larco-blue w-[230px] min-w-[230px]">Colaborador</th>
+    <th class="py-2.5 px-2 text-left sticky-col-3 bg-larco-blue w-[135px] min-w-[135px]">Cargo / Turma</th>`;
+
+  days.forEach(d => {
+    const isSun = d.getDay() === 0;
+    const isHol = holidayMap.has(toISO(d));
+    const bgHead = isHol ? 'bg-rose-700' : isSun ? 'bg-slate-600' : 'bg-larco-blue';
+    theadHTML += `<th class="py-1.5 px-1 text-center border-l border-white/15 min-w-[38px] ${bgHead}">
+      <div class="text-[10px] text-sky-200 font-normal">${WEEKDAYS_PT[d.getDay()]}</div>
+      <div class="text-xs font-bold">${String(d.getDate()).padStart(2, '0')}</div>
+    </th>`;
+  });
+
+  theadHTML += `
+    <th class="py-2 px-2 text-center bg-larco-blue-dark border-l border-white/15 min-w-[52px]" title="Dias Trabalhados">Trab.</th>
+    <th class="py-2 px-2 text-center bg-larco-blue-dark border-l border-white/15 min-w-[56px]" title="Folgas (F + DO)">Folgas</th>
+  </tr>`;
+  document.getElementById('schedule-thead').innerHTML = theadHTML;
+
+  const filteredRows = rows.filter(r => {
+    if (filterTurma !== 'ALL' && r.emp.turma !== filterTurma) return false;
+    if (search && !r.emp.nome.toLowerCase().includes(search) && !r.emp.matricula.includes(search)) {
+      return false;
+    }
+    return true;
+  });
+
+  updateTopHeadcountSummary(filteredRows);
+
+  let tbodyHTML = '';
+  let lastGroupKey = null;
+
+  filteredRows.forEach(r => {
+    const isBottom = isBottomSectionEmployee(r.emp);
+    const groupKey = isBottom ? `BOTTOM-${r.emp.setor}` : `TURMA-${r.emp.turma}`;
+
+    if (lastGroupKey && lastGroupKey !== groupKey) {
+      const isEnteringBottom = !lastGroupKey.startsWith('BOTTOM-') && groupKey.startsWith('BOTTOM-');
+      if (isEnteringBottom) {
+        tbodyHTML += `<tr class="bg-larco-blue text-white text-[11px] font-bold tracking-wide">
+          <td colspan="${days.length + 5}" class="py-1.5 px-3">SETOR ADM / MANUTENÇÃO / ASG (FINAL DA FOLHA)</td>
+        </tr>`;
+      } else {
+        tbodyHTML += `<tr class="bg-slate-300 h-1.5"><td colspan="${days.length + 5}"></td></tr>`;
+      }
+    }
+    lastGroupKey = groupKey;
+
+    const theme = getShiftTheme(r.emp.turma);
+    const rowBg = isBottom ? 'bg-slate-100/80' : theme.rowBg;
+    const isLeader = normalizeCargo(r.emp.cargo).includes('LÍDER') || normalizeCargo(r.emp.cargo).includes('SUP. OPERA');
+    // Ícone do carro entre matrícula e nome do funcionário
+    const carBadge = r.emp.dirige === 'SIM'
+      ? '<span class="mr-1 inline-flex items-center justify-center text-[11px] bg-white border border-slate-300 text-slate-800 px-1 rounded" title="Habilitado para dirigir veículo da empresa">🚗</span>'
+      : '';
+
+    tbodyHTML += `<tr class="${rowBg} hover:brightness-98">
+      <td class="py-1.5 px-2 font-mono text-slate-700 sticky-col-1 ${rowBg}">${r.emp.matricula}</td>
+      <td class="py-1.5 px-2 font-medium text-slate-900 sticky-col-2 ${rowBg} truncate max-w-[230px]" title="${r.emp.nome} — ${r.emp.cargo} (${r.emp.setor || 'OPERAÇÃO'})">
+        ${carBadge}${isLeader ? '⭐ ' : ''}${r.emp.nome}
+      </td>
+      <td class="py-1.5 px-2 sticky-col-3 ${rowBg}">
+        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${theme.badgeBg}">
+          ${r.emp.turma}
+        </span>
+        <span class="text-[10px] font-semibold text-slate-700 ml-1">${r.emp.cargo}</span>
+      </td>`;
+
+    r.cells.forEach(c => {
+      const style = getBadgeStyle(c.code, r.emp.turma);
+      const manualRing = c.source === 'manual' ? 'ring-2 ring-orange-500 ring-offset-1' : '';
+      tbodyHTML += `<td class="p-1 text-center border-l border-slate-200">
+        <button onclick="openCellModal('${r.emp.matricula}', '${c.iso}')"
+          title="${r.emp.nome} • ${formatBR(c.date)} (${c.source === 'manual' ? 'Editado manualmente' : 'Padrão'})"
+          class="cell-btn w-7 h-6 rounded border text-[11px] flex items-center justify-center mx-auto ${style} ${manualRing}">
+          ${c.code}
+        </button>
+      </td>`;
+    });
+
+    const totalOff = r.offDays + r.dayOffCount;
+    tbodyHTML += `
+      <td class="py-1.5 px-2 text-center font-bold text-slate-800 border-l border-slate-300 bg-white/70">${r.workedDays}</td>
+      <td class="py-1.5 px-2 text-center font-bold text-purple-800 border-l border-slate-200 bg-purple-50/70">${totalOff}</td>
+    </tr>`;
+  });
+
+  document.getElementById('schedule-tbody').innerHTML = tbodyHTML || `<tr><td colspan="${days.length + 5}" class="p-6 text-center text-slate-500">Nenhum colaborador encontrado.</td></tr>`;
+}
+
+// ============================================================================
+// 9. EDIÇÃO PONTUAL DE CÉLULA + CONFIRMAÇÃO DE FOLGA (F)
+// ============================================================================
+function renderCellModalButtons() {
+  const activeShifts = getActiveShifts();
+  const shiftBtns = activeShifts.map(s => {
+    const theme = getShiftTheme(s.code);
+    return `<button type="button" onclick="applyCellOverride('${s.code}')" class="p-2.5 rounded-lg border text-xs ${theme.workCell}">
+      ${s.code} — ${s.start} às ${s.end}
+    </button>`;
+  }).join('');
+
+  document.getElementById('cell-shift-buttons').innerHTML = `
+    <button type="button" onclick="requestOffDayConfirmation()" class="p-2.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs">
+      F — Folga Escala
+    </button>
+    <button type="button" onclick="applyCellOverride('DO')" class="p-2.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-semibold text-xs">
+      DO — Day Off (Empresa)
+    </button>
+    ${shiftBtns}
+    <button type="button" onclick="applyCellOverride('FE')" class="p-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs">
+      FE — Férias
+    </button>
+    <button type="button" onclick="applyCellOverride('AT')" class="p-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs">
+      AT — Atestado / Afast.
+    </button>
+  `;
+}
+
+function openCellModal(matricula, iso) {
+  const emp = state.employees.find(e => e.matricula === matricula);
+  if (!emp) return;
+  activeCellContext = { matricula, iso };
+  renderCellModalButtons();
+  document.getElementById('cell-modal-emp').textContent = `${emp.nome} (Matr. ${emp.matricula})`;
+  document.getElementById('cell-modal-date').textContent = `Data: ${formatBR(parseISO(iso))} (${WEEKDAYS_PT[parseISO(iso).getDay()]})`;
+  document.getElementById('off-confirm-box').classList.add('hidden');
+  document.getElementById('cell-options-box').classList.remove('hidden');
+  document.getElementById('cell-modal').classList.remove('hidden');
+  document.getElementById('cell-modal').classList.add('flex');
+}
+
+function closeCellModal() {
+  document.getElementById('cell-modal').classList.add('hidden');
+  document.getElementById('cell-modal').classList.remove('flex');
+  document.getElementById('off-confirm-box').classList.add('hidden');
+  document.getElementById('cell-options-box').classList.remove('hidden');
+  activeCellContext = null;
+}
+
+function requestOffDayConfirmation() {
+  document.getElementById('cell-options-box').classList.add('hidden');
+  document.getElementById('off-confirm-box').classList.remove('hidden');
+}
+
+function cancelOffChange() {
+  document.getElementById('off-confirm-box').classList.add('hidden');
+  document.getElementById('cell-options-box').classList.remove('hidden');
+}
+
+function confirmOffChange(shouldRecalculate) {
+  if (!activeCellContext) return;
+  const { matricula, iso } = activeCellContext;
+  const emp = state.employees.find(e => e.matricula === matricula);
+
+  if (shouldRecalculate && emp) {
+    emp.anchorOff = iso;
+    Object.keys(state.overrides).forEach(k => {
+      if (k.startsWith(`${matricula}|`)) {
+        delete state.overrides[k];
+      }
+    });
+  } else {
+    state.overrides[`${matricula}|${iso}`] = 'F';
+  }
+
+  saveState();
+  closeCellModal();
+  renderSchedule();
+  renderSummaryReport();
+}
+
+function applyCellOverride(code) {
+  if (!activeCellContext) return;
+  const key = `${activeCellContext.matricula}|${activeCellContext.iso}`;
+  if (code === null) {
+    delete state.overrides[key];
+  } else {
+    state.overrides[key] = code;
+  }
+  saveState();
+  closeCellModal();
+  renderSchedule();
+  renderSummaryReport();
+}
+
+// ============================================================================
+// 10. CRUD DE FUNCIONÁRIOS E SETORES (COM DRAG & DROP E BOTÕES ▲ / ▼)
+// ============================================================================
+function populateSectorSelect(selectedValue) {
+  const sel = document.getElementById('emp-setor');
+  sel.innerHTML = state.sectors
+    .map(s => `<option value="${s.nome}" ${s.nome === selectedValue ? 'selected' : ''}>${s.nome}</option>`)
+    .join('');
+}
+
+function renderEmployees() {
+  const q = document.getElementById('emp-search').value.trim().toLowerCase();
+  const list = [...state.employees]
+    .sort(compareEmployeesByHierarchy)
+    .filter(e =>
+      !q || e.nome.toLowerCase().includes(q) || e.matricula.includes(q) ||
+      e.turma.toLowerCase().includes(q) || (e.setor || '').toLowerCase().includes(q)
+    );
+
+  let html = '';
+  list.forEach(emp => {
+    const theme = getShiftTheme(emp.turma);
+    html += `<tr class="hover:bg-slate-50">
+      <td class="py-2.5 px-4 font-mono font-semibold text-slate-700">${emp.matricula}</td>
+      <td class="py-2.5 px-4 font-medium text-slate-900">${emp.nome}</td>
+      <td class="py-2.5 px-4 text-xs font-semibold text-slate-700">${emp.cargo}</td>
+      <td class="py-2.5 px-4 text-xs text-slate-600">${emp.setor || 'OPERAÇÃO'}</td>
+      <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded text-xs font-bold ${theme.badgeBg}">${emp.turma}</span></td>
+      <td class="py-2.5 px-4 text-center">
+        ${emp.dirige === 'SIM'
+          ? '<span class="px-2 py-0.5 bg-sky-100 text-sky-800 rounded-full text-xs font-bold">🚗 SIM</span>'
+          : '<span class="text-xs text-slate-400">NÃO</span>'}
+      </td>
+      <td class="py-2.5 px-4 text-slate-600 text-xs">${emp.anchorOff ? formatBR(parseISO(emp.anchorOff)) : '-'}</td>
+      <td class="py-2.5 px-4 text-right space-x-2">
+        <button onclick="openEmployeeModal('${emp.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded text-xs font-medium">Editar</button>
+        <button onclick="deleteEmployee('${emp.id}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-medium">Excluir</button>
+      </td>
+    </tr>`;
+  });
+  document.getElementById('employees-tbody').innerHTML = html;
+}
+
+function openEmployeeModal(id = null) {
+  const modal = document.getElementById('emp-modal');
+  populateShiftSelects();
+  if (id) {
+    const emp = state.employees.find(e => e.id === id);
+    document.getElementById('emp-modal-title').textContent = 'Editar Colaborador';
+    document.getElementById('emp-edit-id').value = emp.id;
+    document.getElementById('emp-matricula').value = emp.matricula;
+    document.getElementById('emp-nome').value = emp.nome;
+    document.getElementById('emp-cargo').value = emp.cargo;
+    populateSectorSelect(emp.setor || 'OPERAÇÃO');
+    document.getElementById('emp-turma').value = emp.turma;
+    document.getElementById('emp-dirige').value = emp.dirige;
+    document.getElementById('emp-anchor').value = emp.anchorOff || '2026-12-21';
+  } else {
+    document.getElementById('emp-modal-title').textContent = 'Cadastrar Novo Colaborador';
+    document.getElementById('emp-edit-id').value = '';
+    document.getElementById('emp-matricula').value = '';
+    document.getElementById('emp-nome').value = '';
+    document.getElementById('emp-cargo').value = 'OPERADOR';
+    populateSectorSelect('OPERAÇÃO');
+    document.getElementById('emp-turma').value = 'T1';
+    document.getElementById('emp-dirige').value = 'NAO';
+    document.getElementById('emp-anchor').value = '2026-12-21';
+  }
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeEmployeeModal() {
+  document.getElementById('emp-modal').classList.add('hidden');
+  document.getElementById('emp-modal').classList.remove('flex');
+}
+
+function saveEmployee(e) {
+  e.preventDefault();
+  const editId = document.getElementById('emp-edit-id').value;
+  const matricula = document.getElementById('emp-matricula').value.trim();
+  const nome = document.getElementById('emp-nome').value.trim().toUpperCase();
+  const cargo = document.getElementById('emp-cargo').value;
+  const setor = document.getElementById('emp-setor').value;
+  const turma = document.getElementById('emp-turma').value;
+  const dirige = document.getElementById('emp-dirige').value;
+  const anchorOff = document.getElementById('emp-anchor').value;
+
+  const dup = state.employees.find(emp => emp.matricula === matricula && emp.id !== editId);
+  if (dup) {
+    alert(`Já existe um funcionário cadastrado com a matrícula ${matricula} (${dup.nome}).`);
+    return;
+  }
+
+  if (editId) {
+    const idx = state.employees.findIndex(emp => emp.id === editId);
+    if (idx !== -1) {
+      state.employees[idx] = { ...state.employees[idx], matricula, nome, cargo, setor, turma, dirige, anchorOff };
+    }
+  } else {
+    state.employees.push({
+      id: 'emp-' + Date.now(),
+      matricula,
+      nome,
+      cargo,
+      setor,
+      turma,
+      dirige,
+      anchorOff
+    });
+  }
+
+  saveState();
+  closeEmployeeModal();
+  renderAll();
+}
+
+function deleteEmployee(id) {
+  const emp = state.employees.find(e => e.id === id);
+  if (!emp) return;
+  if (!confirm(`Remover ${emp.nome} (Matr. ${emp.matricula}) da escala?`)) return;
+  state.employees = state.employees.filter(e => e.id !== id);
+  saveState();
+  renderAll();
+}
+
+const SLOT_LABELS = {
+  AFTER_SUP_OP: 'Após Sup. Operações (antes do Líder)',
+  AFTER_LEADERS: 'Após Líder de Operações (antes dos Operadores)',
+  AFTER_OPERATORS: 'Dentro do Turno (após Operadores)',
+  AFTER_ADM_OP: 'Após Analista/Sup. Adm. Op. (antes de Assist./Aux.)',
+  BOTTOM: 'Final da Folha (ADM / Manutenção / ASG)'
+};
+
+function reindexSectors(list) {
+  list.forEach((s, idx) => {
+    s.order = (idx + 1) * 10;
+  });
+}
+
+function moveSectorStep(id, delta) {
+  const sorted = [...state.sectors].sort((a, b) => a.order - b.order);
+  const idx = sorted.findIndex(s => s.id === id);
+  const targetIdx = idx + delta;
+  if (idx === -1 || targetIdx < 0 || targetIdx >= sorted.length) return;
+  const [item] = sorted.splice(idx, 1);
+  sorted.splice(targetIdx, 0, item);
+  reindexSectors(sorted);
+  state.sectors = sorted;
+  saveState();
+  renderAll();
+}
+
+function handleSectorDragStart(e, id) {
+  draggedSectorId = id;
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function handleSectorDragOver(e, tr) {
+  e.preventDefault();
+  tr.classList.add('drag-over');
+}
+
+function handleSectorDragLeave(tr) {
+  tr.classList.remove('drag-over');
+}
+
+function handleSectorDrop(e, targetId, tr) {
+  e.preventDefault();
+  tr.classList.remove('drag-over');
+  if (!draggedSectorId || draggedSectorId === targetId) return;
+
+  const sorted = [...state.sectors].sort((a, b) => a.order - b.order);
+  const fromIdx = sorted.findIndex(s => s.id === draggedSectorId);
+  const toIdx = sorted.findIndex(s => s.id === targetId);
+  if (fromIdx === -1 || toIdx === -1) return;
+
+  const [moved] = sorted.splice(fromIdx, 1);
+  sorted.splice(toIdx, 0, moved);
+  reindexSectors(sorted);
+  state.sectors = sorted;
+  draggedSectorId = null;
+  saveState();
+  renderAll();
+}
+
+function renderSectors() {
+  const sorted = [...state.sectors].sort((a, b) => a.order - b.order);
+  let html = '';
+  sorted.forEach((s, index) => {
+    html += `<tr draggable="true"
+      ondragstart="handleSectorDragStart(event, '${s.id}')"
+      ondragover="handleSectorDragOver(event, this)"
+      ondragleave="handleSectorDragLeave(this)"
+      ondrop="handleSectorDrop(event, '${s.id}', this)"
+      class="hover:bg-slate-50 cursor-grab active:cursor-grabbing">
+      <td class="py-2.5 px-3 text-center">
+        <div class="inline-flex items-center gap-1">
+          <span class="text-slate-400 select-none px-1" title="Arraste para reordenar">☰</span>
+          <button type="button" onclick="moveSectorStep('${s.id}', -1)" ${index === 0 ? 'disabled' : ''} title="Mover para cima" class="px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-larco-blue hover:text-white disabled:opacity-30 text-xs font-bold">▲</button>
+          <button type="button" onclick="moveSectorStep('${s.id}', 1)" ${index === sorted.length - 1 ? 'disabled' : ''} title="Mover para baixo" class="px-1.5 py-0.5 rounded border border-slate-300 bg-white hover:bg-larco-blue hover:text-white disabled:opacity-30 text-xs font-bold">▼</button>
+        </div>
+      </td>
+      <td class="py-2.5 px-4 font-bold text-larco-blue">${s.nome}</td>
+      <td class="py-2.5 px-4 text-xs"><span class="px-2 py-1 rounded bg-sky-50 text-larco-blue border border-sky-200 font-semibold">${SLOT_LABELS[s.slot] || s.slot}</span></td>
+      <td class="py-2.5 px-4 text-center font-mono font-bold">${index + 1}º</td>
+      <td class="py-2.5 px-4 text-xs text-slate-500">${s.note || '-'}</td>
+      <td class="py-2.5 px-4 text-right space-x-2">
+        <button onclick="openSectorModal('${s.id}')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded text-xs font-medium">Editar</button>
+        ${!['sec-op','sec-adm-op','sec-adm','sec-asg'].includes(s.id) ? `<button onclick="deleteSector('${s.id}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded text-xs font-medium">Excluir</button>` : ''}
+      </td>
+    </tr>`;
+  });
+  document.getElementById('sectors-tbody').innerHTML = html;
+}
+
+function openSectorModal(id = null) {
+  const modal = document.getElementById('sec-modal');
+  if (id) {
+    const s = state.sectors.find(x => x.id === id);
+    document.getElementById('sec-modal-title').textContent = 'Editar Setor';
+    document.getElementById('sec-edit-id').value = s.id;
+    document.getElementById('sec-nome').value = s.nome;
+    document.getElementById('sec-slot').value = s.slot;
+    document.getElementById('sec-note').value = s.note || '';
+  } else {
+    document.getElementById('sec-modal-title').textContent = 'Cadastrar Novo Setor';
+    document.getElementById('sec-edit-id').value = '';
+    document.getElementById('sec-nome').value = '';
+    document.getElementById('sec-slot').value = 'BOTTOM';
+    document.getElementById('sec-note').value = '';
+  }
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeSectorModal() {
+  document.getElementById('sec-modal').classList.add('hidden');
+  document.getElementById('sec-modal').classList.remove('flex');
+}
+
+function saveSector(e) {
+  e.preventDefault();
+  const editId = document.getElementById('sec-edit-id').value;
+  const nome = document.getElementById('sec-nome').value.trim().toUpperCase();
+  const slot = document.getElementById('sec-slot').value;
+  const note = document.getElementById('sec-note').value.trim();
+
+  if (editId) {
+    const idx = state.sectors.findIndex(x => x.id === editId);
+    if (idx !== -1) {
+      const oldName = state.sectors[idx].nome;
+      state.sectors[idx] = { ...state.sectors[idx], nome, slot, note };
+      state.employees.forEach(emp => {
+        if ((emp.setor || '').toUpperCase() === oldName.toUpperCase()) emp.setor = nome;
+      });
+    }
+  } else {
+    state.sectors.push({ id: 'sec-' + Date.now(), nome, slot, order: (state.sectors.length + 1) * 10, note });
+  }
+
+  saveState();
+  closeSectorModal();
+  renderAll();
+}
+
+function deleteSector(id) {
+  state.sectors = state.sectors.filter(x => x.id !== id);
+  reindexSectors(state.sectors);
+  saveState();
+  renderAll();
+}
+
+// ============================================================================
+// 11. FÉRIAS, AFASTAMENTOS E FERIADOS
+// ============================================================================
+function renderAbsencesAndHolidays() {
+  const empMap = new Map(state.employees.map(e => [e.matricula, e.nome]));
+  let absHTML = '';
+  state.absences.forEach(a => {
+    const labelMap = { FE: 'FÉRIAS', F: 'FOLGA', DO: 'DAY OFF', AT: 'AFAST./ATEST.' };
+    const badgeMap = {
+      FE: 'bg-emerald-100 text-emerald-800',
+      F: 'bg-purple-100 text-purple-800',
+      DO: 'bg-orange-100 text-orange-800',
+      AT: 'bg-teal-100 text-teal-800'
+    };
+    absHTML += `<tr>
+      <td class="py-2 px-3 font-medium">${empMap.get(a.matricula) || a.matricula} <span class="text-xs text-slate-400">(${a.matricula})</span></td>
+      <td class="py-2 px-3"><span class="px-2 py-0.5 rounded text-xs font-bold ${badgeMap[a.type] || 'bg-slate-100'}">${labelMap[a.type] || a.type}</span></td>
+      <td class="py-2 px-3 text-xs">${formatBR(parseISO(a.start))}</td>
+      <td class="py-2 px-3 text-xs">${formatBR(parseISO(a.end))}</td>
+      <td class="py-2 px-3 text-xs text-slate-500">${a.note || '-'}</td>
+      <td class="py-2 px-3 text-right">
+        <button onclick="deleteAbsence('${a.id}')" class="text-rose-600 hover:underline text-xs font-semibold">Remover</button>
+      </td>
+    </tr>`;
+  });
+  document.getElementById('absences-tbody').innerHTML = absHTML || '<tr><td colspan="6" class="p-4 text-center text-slate-400 text-xs">Nenhum lançamento cadastrado.</td></tr>';
+
+  let holHTML = '';
+  [...state.holidays].sort((a,b) => a.date.localeCompare(b.date)).forEach(h => {
+    holHTML += `<tr>
+      <td class="py-2 px-2 font-mono font-semibold">${formatBR(parseISO(h.date))}</td>
+      <td class="py-2 px-2">${h.desc}</td>
+      <td class="py-2 px-2 text-right">
+        <button onclick="deleteHoliday('${h.date}')" class="text-rose-600 hover:underline font-bold">✕</button>
+      </td>
+    </tr>`;
+  });
+  document.getElementById('holidays-tbody').innerHTML = holHTML;
+}
+
+function openAbsenceModal() {
+  const sel = document.getElementById('abs-emp');
+  sel.innerHTML = [...state.employees]
+    .sort((a,b) => a.nome.localeCompare(b.nome))
+    .map(e => `<option value="${e.matricula}">${e.nome} (${e.matricula} - ${e.turma})</option>`)
+    .join('');
+  document.getElementById('abs-modal').classList.remove('hidden');
+  document.getElementById('abs-modal').classList.add('flex');
+}
+
+function closeAbsenceModal() {
+  document.getElementById('abs-modal').classList.add('hidden');
+  document.getElementById('abs-modal').classList.remove('flex');
+}
+
+function saveAbsence(e) {
+  e.preventDefault();
+  const matricula = document.getElementById('abs-emp').value;
+  const type = document.getElementById('abs-type').value;
+  const start = document.getElementById('abs-start').value;
+  const end = document.getElementById('abs-end').value;
+  const note = document.getElementById('abs-note').value.trim();
+
+  if (end < start) {
+    alert('A data final não pode ser menor que a data inicial.');
+    return;
+  }
+  state.absences.push({ id: 'abs-' + Date.now(), matricula, type, start, end, note });
+  saveState();
+  closeAbsenceModal();
+  renderAll();
+}
+
+function deleteAbsence(id) {
+  state.absences = state.absences.filter(a => a.id !== id);
+  saveState();
+  renderAll();
+}
+
+function addHoliday(e) {
+  e.preventDefault();
+  const date = document.getElementById('hol-date').value;
+  const desc = document.getElementById('hol-desc').value.trim();
+  if (!date || !desc) return;
+  state.holidays = state.holidays.filter(h => h.date !== date);
+  state.holidays.push({ date, desc });
+  document.getElementById('hol-date').value = '';
+  document.getElementById('hol-desc').value = '';
+  saveState();
+  renderAll();
+}
+
+function deleteHoliday(date) {
+  state.holidays = state.holidays.filter(h => h.date !== date);
+  saveState();
+  renderAll();
+}
+
+// ============================================================================
+// 12. RELATÓRIO DE RESUMO DE FOLGAS NO MÊS
+// ============================================================================
+function renderSummaryReport() {
+  const { days, rows } = buildScheduleMatrix();
+  document.getElementById('rep-period-label').textContent = `${formatBR(days[0])} a ${formatBR(days[days.length - 1])}`;
+
+  let html = '';
+  rows.forEach(r => {
+    const totalOff = r.offDays + r.dayOffCount;
+    html += `<tr class="hover:bg-slate-50">
+      <td class="py-2.5 px-4 font-mono font-semibold text-slate-700">${r.emp.matricula}</td>
+      <td class="py-2.5 px-4 font-medium text-slate-900">${r.emp.nome}</td>
+      <td class="py-2.5 px-4 text-xs">${r.emp.cargo} • <span class="text-slate-500">${r.emp.setor || 'OPERAÇÃO'}</span></td>
+      <td class="py-2.5 px-4 font-semibold">${r.emp.turma}</td>
+      <td class="py-2.5 px-4 text-center font-bold text-purple-700">${totalOff}</td>
+      <td class="py-2.5 px-4 text-center text-slate-500">${r.sundayDays}</td>
+      <td class="py-2.5 px-4 text-xs text-slate-700">
+        ${r.offDatesList.length > 0 ? r.offDatesList.join(' • ') : '<span class="text-slate-400 italic">Sem folgas avulsas (Férias/Afast.)</span>'}
+      </td>
+    </tr>`;
+  });
+  document.getElementById('summary-tbody').innerHTML = html;
+}
+
+// ============================================================================
+// 13. EXPORTAÇÕES EXCEL (.XLSX) E PDF (COM LEGENDA DINÂMICA DOS TURNOS)
+// ============================================================================
+function exportFullScheduleExcel() {
+  const { days, rows } = buildScheduleMatrix();
+  const periodStr = `${formatBR(days[0])}_a_${formatBR(days[days.length - 1])}`.replace(/\//g, '-');
+
+  const header = ['Matrícula', 'Colaborador', 'Cargo', 'Setor', 'Dirige?', 'Turma',
+    ...days.map(d => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')} (${WEEKDAYS_PT[d.getDay()]})`),
+    'Dias Trab.', 'Folgas (F+DO)'
+  ];
+
+  const data = rows.map(r => [
+    r.emp.matricula,
+    r.emp.nome,
+    r.emp.cargo,
+    r.emp.setor || 'OPERAÇÃO',
+    r.emp.dirige,
+    r.emp.turma,
+    ...r.cells.map(c => c.code),
+    r.workedDays,
+    r.offDays + r.dayOffCount
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet([
+    [`LARCO PETRÓLEO — ESCALA OPERACIONAL 5x2 (${formatBR(days[0])} A ${formatBR(days[days.length - 1])})`],
+    [],
+    header,
+    ...data
+  ]);
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Escala_5x2');
+  XLSX.writeFile(wb, `Escala_Completa_${periodStr}.xlsx`);
+}
+
+function exportFullSchedulePDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' });
+  const { days, rows } = buildScheduleMatrix();
+  const periodLabel = `${formatBR(days[0])} a ${formatBR(days[days.length - 1])}`;
+  const validShiftCodes = new Set(state.shifts.map(s => s.code));
+
+  doc.setFontSize(14);
+  doc.setTextColor(0, 51, 102);
+  doc.text(`LARCO PETRÓLEO — ESCALA OPERACIONAL 5x2 (${periodLabel})`, 14, 14);
+  doc.setFontSize(9);
+  doc.setTextColor(60, 60, 60);
+  doc.text(`Total de colaboradores: ${rows.length} | Status: F = Folga | DO = Day Off (Laranja) | D = Domingo | FE = Férias | AT = Atestado | FR = Feriado`, 14, 20);
+
+  const head = [['Matr.', 'Colaborador', 'Cargo', 'Turma',
+    ...days.map(d => `${String(d.getDate()).padStart(2,'0')}\n${WEEKDAYS_PT[d.getDay()].slice(0,3)}`),
+    'Trab', 'Folg'
+  ]];
+
+  const body = rows.map(r => [
+    r.emp.matricula,
+    r.emp.dirige === 'SIM' ? `[CARRO] ${r.emp.nome}` : r.emp.nome,
+    r.emp.cargo,
+    r.emp.turma,
+    ...r.cells.map(c => c.code),
+    r.workedDays,
+    r.offDays + r.dayOffCount
+  ]);
+
+  doc.autoTable({
+    head,
+    body,
+    startY: 24,
+    theme: 'grid',
+    headStyles: { fillColor: [0, 51, 102], textColor: [255, 255, 255] },
+    styles: { fontSize: 6.5, cellPadding: 1, halign: 'center', valign: 'middle' },
+    columnStyles: {
+      0: { cellWidth: 11 },
+      1: { halign: 'left', cellWidth: 48 },
+      2: { cellWidth: 24 },
+      3: { cellWidth: 11 }
+    },
+    didParseCell: function (data) {
+      if (data.section === 'body') {
+        const empTurma = data.row.raw[3];
+        const theme = getShiftTheme(empTurma);
+
+        if (data.column.index === 3) {
+          data.cell.styles.fillColor = theme.pdfWork;
+          data.cell.styles.textColor = theme.pdfWorkText;
+          data.cell.styles.fontStyle = 'bold';
+        }
+
+        if (data.column.index >= 4 && data.column.index < 4 + days.length) {
+          const val = data.cell.raw;
+          if (val === 'F') {
+            data.cell.styles.fillColor = [147, 51, 234];
+            data.cell.styles.textColor = [255, 255, 255];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (val === 'DO') {
+            data.cell.styles.fillColor = [243, 112, 33];
+            data.cell.styles.textColor = [255, 255, 255];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (val === 'FE') {
+            data.cell.styles.fillColor = [16, 185, 129];
+            data.cell.styles.textColor = [255, 255, 255];
+          } else if (val === 'FR') {
+            data.cell.styles.fillColor = [244, 63, 94];
+            data.cell.styles.textColor = [255, 255, 255];
+          } else if (val === 'D') {
+            data.cell.styles.fillColor = [226, 232, 240];
+            data.cell.styles.textColor = [100, 116, 139];
+          } else if (validShiftCodes.has(val)) {
+            const cellTheme = getShiftTheme(val);
+            data.cell.styles.fillColor = cellTheme.pdfWork;
+            data.cell.styles.textColor = cellTheme.pdfWorkText;
+            data.cell.styles.fontStyle = 'bold';
+          }
+        }
+      }
+    }
+  });
+
+  // Legenda inferior no PDF indicando os horários cadastrados na aba de Turnos & Horários
+  const activeShifts = getActiveShifts();
+  let finalY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 250) + 6;
+  if (finalY > 275) {
+    doc.addPage();
+    finalY = 16;
+  }
+
+  doc.setFontSize(9.5);
+  doc.setTextColor(0, 51, 102);
+  doc.text('LEGENDA DE HORÁRIOS DOS TURNOS (CONFIGURADOS NO SISTEMA):', 14, finalY);
+
+  doc.autoTable({
+    head: [['Código', 'Turno', 'Seg–Sex (Entrada – Saída)', 'Intervalo', 'Sábado', 'Carga Semanal']],
+    body: activeShifts.map(s => [
+      s.code,
+      s.name,
+      `${s.start} às ${s.end}`,
+      s.breakTime,
+      s.sat,
+      s.weekly
+    ]),
+    startY: finalY + 2,
+    theme: 'grid',
+    headStyles: { fillColor: [0, 51, 102], textColor: [255, 255, 255], fontSize: 7.5 },
+    styles: { fontSize: 7.5, cellPadding: 1.5, halign: 'center' },
+    columnStyles: {
+      0: { cellWidth: 18, fontStyle: 'bold' },
+      1: { cellWidth: 48, halign: 'left' },
+      2: { cellWidth: 44 },
+      3: { cellWidth: 32 },
+      4: { cellWidth: 32 },
+      5: { cellWidth: 28 }
+    },
+    didParseCell: function (data) {
+      if (data.section === 'body' && data.column.index === 0) {
+        const theme = getShiftTheme(data.cell.raw);
+        data.cell.styles.fillColor = theme.pdfWork;
+        data.cell.styles.textColor = theme.pdfWorkText;
+      }
+    }
+  });
+
+  doc.save(`Escala_Completa_${periodLabel.replace(/\//g, '-')}.pdf`);
+}
+
+function exportSummaryExcel() {
+  const { days, rows } = buildScheduleMatrix();
+  const periodStr = `${formatBR(days[0])}_a_${formatBR(days[days.length - 1])}`.replace(/\//g, '-');
+
+  const header = ['Matrícula', 'Nome Completo', 'Cargo', 'Setor', 'Turma', 'Dirige?', 'Qtd. Folgas (F+DO)', 'Dias de Folga no Ciclo'];
+  const data = rows.map(r => [
+    r.emp.matricula,
+    r.emp.nome,
+    r.emp.cargo,
+    r.emp.setor || 'OPERAÇÃO',
+    r.emp.turma,
+    r.emp.dirige,
+    r.offDays + r.dayOffCount,
+    r.offDatesList.join(', ')
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet([
+    [`LARCO PETRÓLEO — RELATÓRIO DE FOLGAS (${formatBR(days[0])} A ${formatBR(days[days.length - 1])})`],
+    [],
+    header,
+    ...data
+  ]);
+  ws['!cols'] = [{ wch: 12 }, { wch: 38 }, { wch: 18 }, { wch: 16 }, { wch: 10 }, { wch: 10 }, { wch: 20 }, { wch: 65 }];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Resumo_Folgas');
+  XLSX.writeFile(wb, `Resumo_Folgas_${periodStr}.xlsx`);
+}
+
+function exportSummaryPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const { days, rows } = buildScheduleMatrix();
+  const periodLabel = `${formatBR(days[0])} a ${formatBR(days[days.length - 1])}`;
+
+  doc.setFontSize(13);
+  doc.setTextColor(0, 51, 102);
+  doc.text(`LARCO PETRÓLEO — RESUMO DE FOLGAS POR COLABORADOR`, 14, 15);
+  doc.setFontSize(9.5);
+  doc.setTextColor(60, 60, 60);
+  doc.text(`Período da Escala: ${periodLabel} (Ciclo 21 a 20)`, 14, 21);
+
+  const head = [['Matrícula', 'Nome Completo', 'Turma', 'Qtd.', 'Dias de Folga no Mês']];
+  const body = rows.map(r => [
+    r.emp.matricula,
+    r.emp.nome,
+    r.emp.turma,
+    r.offDays + r.dayOffCount,
+    r.offDatesList.join(', ') || 'Férias / Afastamento'
+  ]);
+
+  doc.autoTable({
+    head,
+    body,
+    startY: 25,
+    theme: 'striped',
+    styles: { fontSize: 8, cellPadding: 2 },
+    headStyles: { fillColor: [0, 51, 102] },
+    columnStyles: {
+      0: { cellWidth: 20 },
+      1: { cellWidth: 62 },
+      2: { cellWidth: 16, halign: 'center' },
+      3: { cellWidth: 14, halign: 'center', fontStyle: 'bold' },
+      4: { cellWidth: 70 }
+    }
+  });
+
+  doc.save(`Resumo_Folgas_${periodLabel.replace(/\//g, '-')}.pdf`);
+}
+
+// ============================================================================
+// 14. BACKUP JSON & NAVEGAÇÃO DE ABAS
+// ============================================================================
+function exportBackupJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Backup_Escala_LARCO_${toISO(new Date())}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importBackupJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed.employees && Array.isArray(parsed.employees)) {
+        state = { ...state, ...parsed };
+        saveState();
+        renderAll();
+        alert('Backup restaurado com sucesso!');
+      } else {
+        alert('Arquivo de backup inválido.');
+      }
+    } catch (err) {
+      alert('Erro ao ler o arquivo JSON.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function goHomeSchedule() {
+  switchTab('escala');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function switchTab(tabName) {
+  ['escala', 'funcionarios', 'turnos', 'setores', 'ausencias', 'relatorio'].forEach(t => {
+    document.getElementById(`view-${t}`).classList.add('hidden');
+    const btn = document.getElementById(`tab-${t}`);
+    btn.classList.remove('bg-larco-orange', 'text-white', 'font-semibold');
+    btn.classList.add('text-sky-100');
+  });
+  document.getElementById(`view-${tabName}`).classList.remove('hidden');
+  const activeBtn = document.getElementById(`tab-${tabName}`);
+  activeBtn.classList.add('bg-larco-orange', 'text-white', 'font-semibold');
+  activeBtn.classList.remove('text-sky-100');
+}
+
+function renderAll() {
+  renderShiftsConfig();
+  populateShiftSelects();
+  renderScheduleLegend();
+  renderSchedule();
+  renderEmployees();
+  renderSectors();
+  renderAbsencesAndHolidays();
+  renderSummaryReport();
+}
+
+// Inicialização
+loadState();
+renderAll();
+</script>
+</body>
+</html>
